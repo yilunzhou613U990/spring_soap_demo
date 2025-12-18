@@ -1,0 +1,67 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.8'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'edu.kcg.wsd'
+version = '0.0.1-SNAPSHOT'
+description = 'SOAP Demo project for Spring Boot'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    jaxb
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web-services'
+    //-----new add-----
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'mysql:mysql-connector-java:8.0.33'
+    //-----------------
+    implementation 'wsdl4j:wsdl4j'
+    implementation 'jakarta.xml.bind:jakarta.xml.bind-api'
+    implementation 'org.glassfish.jaxb:jaxb-runtime'
+    jaxb 'com.sun.xml.bind:jaxb-xjc'
+    jaxb 'org.glassfish.jaxb:jaxb-runtime'
+}
+
+tasks.register("generateJaxb") {
+    ext.sourcesDir = layout.buildDirectory.dir("src/main/java")
+    ext.schema = "src/main/resources/user-service.xsd"
+
+    outputs.dir sourcesDir
+
+    doLast() {
+        def outputDir = sourcesDir.get().asFile
+        project.ant {
+            taskdef name: "xjc",
+                    classname: "com.sun.tools.xjc.XJCTask",
+                    classpath: configurations.jaxb.asPath
+            mkdir(dir: outputDir)
+            xjc(destdir: outputDir, schema: schema) {
+                arg(value: "-wsdl")
+                arg(value: "-p")
+                arg(value: "edu.kcg.wsd.models")
+                produces(dir: outputDir, includes: "**/*.java")
+            }
+        }
+
+        // Copy generated sources to src/main/java
+        copy {
+            from sourcesDir
+            into 'src/main/java'
+        }
+    }
+}
+
+compileJava.dependsOn generateJaxb
